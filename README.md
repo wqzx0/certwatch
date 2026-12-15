@@ -1,6 +1,6 @@
 # Certwatch
 
-![Go](https://img.shields.io/badge/Go-1.22%2B-555555) ![CLI](https://img.shields.io/badge/Type-CLI-555555) ![Version](https://img.shields.io/badge/Version-2.0.0-555555)
+![Go](https://img.shields.io/badge/Go-1.27.5%2B-555555) ![CLI](https://img.shields.io/badge/Type-CLI-555555) ![Version](https://img.shields.io/badge/Version-2.0.0-555555)
 
 A dependency-free Go toolkit for inspecting TLS certificates and performing authorized defensive checks. Developed by [wqzx0](https://github.com/wqzx0).
 
@@ -15,7 +15,7 @@ A dependency-free Go toolkit for inspecting TLS certificates and performing auth
 
 ## Quick start
 
-Requires Go 1.22+.
+Requires Go 1.27.5 or newer.
 
 ```bash
 git clone https://github.com/wqzx0/certwatch.git
