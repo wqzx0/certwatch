@@ -1,49 +1,51 @@
 # Certwatch
 
-![Go](https://img.shields.io/badge/Go-1.27.5%2B-555555) ![CLI](https://img.shields.io/badge/Type-CLI-555555) ![Version](https://img.shields.io/badge/Version-2.0.0-555555)
+![Go](https://img.shields.io/badge/Go-1.27.5%2B-555555) ![CLI](https://img.shields.io/badge/Type-CLI-555555) ![Version](https://img.shields.io/badge/Version-2.1.0-555555)
 
-A dependency-free Go toolkit for inspecting TLS certificates and performing authorized defensive checks. Developed by [wqzx0](https://github.com/wqzx0).
+Certwatch is a small, dependency-free Go CLI for TLS certificate inspection and authorized defensive diagnostics. By [WQZX (wqzx0)](https://github.com/wqzx0).
 
 ## Features
 
-- TLS certificate validity, expiry countdown, trust verification, SANs, fingerprints, and presented chain
-- TLS version and cipher suite, configurable port and timeout
-- Expiration alerts and sequential checks for explicitly listed hosts (maximum 50)
-- Offline PEM certificate inspection (validity only, not trust)
-- DNS lookups, HTTP security headers, SHA-256/SHA-512 file hashes, and system information
-- Text and JSON reports with meaningful exit codes
+- Check certificate expiration, presented chain, SHA-256 fingerprints, SANs, TLS version and cipher suite
+- Verify TLS certificate trust and hostname using the system trust store
+- Inspect up to 50 explicitly listed hosts, with configurable timeouts and warning thresholds
+- Parse local PEM certificate bundles (offline; no trust assessment)
+- Resolve DNS, inspect HTTP security headers, hash local files (SHA-256/SHA-512) and view system information
+- Emit human-readable or JSON reports with predictable exit codes
+- Automated unit and loopback-based integration tests
 
-## Quick start
+## Install
 
-Requires Go 1.27.5 or newer.
+Requires **Go 1.27.5+**. There are no third-party modules.
 
 ```bash
 git clone https://github.com/wqzx0/certwatch.git
 cd certwatch
-go run . -mode cert -host example.com
+go build -o certwatch .
 ```
 
-## Usage
+## Examples
 
 ```bash
-go run . -mode cert -host example.com -port 443 -warn-days 30
-go run . -mode cert -host example.com,example.org -format json
-go run . -mode pem -file certificate.pem
-go run . -mode dns -host example.com
-go run . -mode headers -url https://example.com
-go run . -mode file -file ./main.go
-go run . -mode system
-go run . -version
-go run . -help
+./certwatch -mode cert -host example.com -warn-days 30
+./certwatch -mode cert -host example.com,example.org -format json
+./certwatch -mode cert -host example.com -port 8443 -timeout 10s
+./certwatch -mode pem -file certificate.pem
+./certwatch -mode dns -host example.com
+./certwatch -mode headers -url https://example.com
+./certwatch -mode file -file ./main.go
+./certwatch -mode system
+./certwatch -version
+./certwatch -help
 ```
 
-Network checks use a configurable per-endpoint timeout (default 6s, maximum 60s). JSON output is an array of reports. Exit codes: **0** for completed checks without alerts, **1** for errors or certificate alerts, **2** for invalid arguments. PEM mode does not establish trust. Missing HTTP headers are informational.
+On Windows, run `certwatch.exe`; or use `go run .` instead of a built binary.
 
-## Verification and scope
+**Exit codes:** 0 = success or informational-only PEM status; 1 = certificate alert or runtime error; 2 = invalid arguments. TLS inspection uses at least TLS 1.2 and makes a handshake without sending application data. It attempts trust validation even for expired/untrusted chains, so they can be inspected. Revocation is **not** checked.
 
-TLS inspection retrieves the presented certificates without sending application data, then verifies the leaf against the system trust store, hostname, current time, and presented intermediates. Invalid or untrusted certificates are clearly flagged; expired certificates can still be inspected when the handshake succeeds. Revocation is not checked. HTTP checks use standard HTTPS validation and do not follow redirects.
+HTTP checks do not follow redirects and validate HTTPS certificates normally. Missing security headers are informational only; HSTS is assessed only on HTTPS endpoints. The default timeout is 6 seconds per endpoint (maximum 60 seconds). PEM files are limited to 4 MiB.
 
-Use only on authorized endpoints and local files. This is an educational utility, not a comprehensive security audit.
+Use Certwatch only against endpoints you own or are authorized to check. It is an educational utility, **not** a comprehensive security audit.
 
 ## Development
 
@@ -53,6 +55,6 @@ go vet ./...
 go build ./...
 ```
 
-Tests use local fixtures and loopback servers rather than live websites.
+All automated network tests use loopback servers instead of third-party endpoints.
 
-[MIT License](LICENSE)
+MIT licensed. See [LICENSE](LICENSE).
