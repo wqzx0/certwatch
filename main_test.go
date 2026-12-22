@@ -94,5 +94,5 @@ func TestHeadersNoRedirect(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	report, err := headerReport(ctx, server.URL)
-	if err != nil || report.StatusCode != 302 || report.Headers["X-Content-Type-Options"] != "nosniff" || len(report.Missing) != 5 { t.Fatalf("%+v %v", report, err) }
+	if err != nil || report.StatusCode != 302 || report.Headers["X-Content-Type-Options"] != "nosniff" || len(report.Missing) != 4 { t.Fatalf("%+v %v", report, err) }
 }

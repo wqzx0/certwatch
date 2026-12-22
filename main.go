@@ -19,7 +19,7 @@ import (
 	"time"
 )
 
-const version = "2.0.0"
+const version = "2.1.0"
 
 type checkReport struct {
 	Mode string `json:"mode"`
@@ -39,6 +39,16 @@ type headerDetails struct {
 	StatusCode int `json:"status_code"`
 	Headers map[string]string `json:"headers"`
 	Missing []string `json:"missing"`
+}
+
+// These headers apply only to HTTPS responses; HSTS is not meaningful on HTTP.
+var securityHeaders = []string{
+	"Content-Security-Policy",
+	"Strict-Transport-Security",
+	"X-Frame-Options",
+	"X-Content-Type-Options",
+	"Referrer-Policy",
+	"Permissions-Policy",
 }
 
 func fileReport(path string) (fileDetails, error) {
@@ -71,18 +81,30 @@ func dnsReport(ctx context.Context, host string) ([]string, error) {
 func headerReport(ctx context.Context, target string) (headerDetails, error) {
 	result := headerDetails{Headers: map[string]string{}, Missing: []string{}}
 	u, err := url.Parse(target)
-	if err != nil || u.Hostname() == "" || u.User != nil || (u.Scheme != "https" && u.Scheme != "http") {
-		return result, errors.New("expected an HTTP(S) URL without embedded credentials")
+	if err != nil || u.Hostname() == "" || u.User != nil ||
+		(u.Scheme != "https" && u.Scheme != "http") || u.Fragment != "" {
+		return result, errors.New("expected an HTTP(S) URL without credentials or fragment")
+	}
+	if u.Port() != "" {
+		port := u.Port()
+		if len(port) > 5 || port[0] == '0' && len(port) > 1 {
+			return result, errors.New("invalid URL port")
+		}
+		for _, c := range port { if c < '0' || c > '9' { return result, errors.New("invalid URL port") } }
+		n := 0
+		for _, c := range port { n = n*10 + int(c-'0') }
+		if n < 1 || n > 65535 { return result, errors.New("invalid URL port") }
 	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil { return result, err }
-	// Report the selected endpoint; never follow redirects to other targets.
+	// Never follow a redirect to another endpoint. Don't consume the body.
 	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	response, err := client.Do(request)
 	if err != nil { return result, err }
 	defer response.Body.Close()
 	result.StatusCode = response.StatusCode
-	for _, key := range []string{"Content-Security-Policy", "Strict-Transport-Security", "X-Frame-Options", "X-Content-Type-Options", "Referrer-Policy", "Permissions-Policy"} {
+	for _, key := range securityHeaders {
+		if u.Scheme == "http" && key == "Strict-Transport-Security" { continue }
 		value := response.Header.Get(key)
 		if value == "" { result.Missing = append(result.Missing, key) }
 		result.Headers[key] = value
@@ -154,8 +176,9 @@ func printReports(w io.Writer, reports []checkReport, format string) error {
 		case headerDetails:
 			if r.Error == "" {
 				fmt.Fprintf(w, "  HTTP status: %d\n", d.StatusCode)
-				for _, key := range []string{"Content-Security-Policy", "Strict-Transport-Security", "X-Frame-Options", "X-Content-Type-Options", "Referrer-Policy", "Permissions-Policy"} {
-					value := d.Headers[key]
+				for _, key := range securityHeaders {
+					value, checked := d.Headers[key]
+					if !checked { continue }
 					if value == "" { fmt.Fprintf(w, "  %s: missing\n", key) } else { fmt.Fprintf(w, "  %s: %q\n", key, value) }
 				}
 			}
